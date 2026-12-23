@@ -1,4 +1,3 @@
-```python
 import os
 import random
 import time
@@ -246,4 +245,4 @@ def main():
 if __name__ == "__main__":
 
     main()
-```
+
