@@ -161,7 +161,41 @@ function AnalyticsPage(){
 function AlertsPage(){
  const {alerts,online,error,reload}=useLiveData();const [severity,setSeverity]=useState("all");const [status,setStatus]=useState("all");const [busy,setBusy]=useState(null);
  const filtered=alerts.filter(a=>(severity==="all"||a.severity===severity)&&(status==="all"||a.status===status));
- async function acknowledge(id){setBusy(id);try{const r=await fetch(`${API}/api/v1/alerts/${id}/acknowledge`,{method:"PATCH"});if(!r.ok)throw Error();await reload()}catch{alert("Could not acknowledge this alert. Ensure the API is online and the alert ID exists.")}finally{setBusy(null)}}
+```javascript
+async function acknowledge(id) {
+    setBusy(id);
+
+    try {
+        const response = await fetch(
+            `/api/alerts/${id}/acknowledge`,
+            {
+                method: "PATCH"
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.error || result.detail || "Acknowledgement failed"
+            );
+        }
+
+        await reload();
+
+    } catch (error) {
+
+        alert(
+            `Could not acknowledge alert: ${error.message}`
+        );
+
+    } finally {
+
+        setBusy(null);
+
+    }
+}
+```
  return <div className="page-content"><PageHeading eyebrow="THREAT INTELLIGENCE / RESPONSE" title="Security Alerts" description="Review detections, prioritize risk and acknowledge investigations." icon={<Bell/>}><button className="button-secondary" onClick={reload}><RefreshCw size={15}/> Refresh alerts</button></PageHeading>{error&&<div className="notice"><AlertTriangle size={16}/>{error}</div>}
  <div className="metric-grid three"><MetricCard icon={<AlertTriangle/>} label="All alerts" value={alerts.length} caption="Detection history" accent="purple"/><MetricCard icon={<Zap/>} label="High severity" value={alerts.filter(a=>a.severity==="high").length} caption="Priority review" accent="red"/><MetricCard icon={<CheckCircle2/>} label="Acknowledged" value={alerts.filter(a=>a.status!=="open").length} caption="Reviewed" accent="cyan"/></div>
  <div className="filter-toolbar"><div className="select-box"><Filter size={15}/><select value={severity} onChange={e=>setSeverity(e.target.value)}><option value="all">All severities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></div><div className="select-box"><select value={status} onChange={e=>setStatus(e.target.value)}><option value="all">All statuses</option><option value="open">Open</option><option value="acknowledged">Acknowledged</option></select></div><span className="result-count">{filtered.length} matching alerts</span></div>
