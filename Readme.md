@@ -1,108 +1,80 @@
-🛡️ KernelGuard: eBPF-Powered Runtime Security Sandbox
+# KernelGuard — eBPF-Powered Runtime Security Sandbox
 
-https://img.shields.io/badge/Python-3.8%2B-blue?logo=python&logoColor=white
-https://img.shields.io/badge/eBPF-Runtime%20Security-orange
-https://img.shields.io/badge/License-MIT-green
-https://img.shields.io/badge/Status-In%20Development-yellow
+Educational Linux runtime monitoring project. A BCC/eBPF collector observes selected `execve` and `openat` syscalls, a Python agent forwards telemetry to FastAPI, Python rules generate explainable alerts, SQLite stores records, and a React dashboard displays them.
 
-📖 Overview
+## Architecture
+Linux host/VM (eBPF collector) -> FastAPI backend + SQLite -> React/Vite multi-page dashboard (React Router) (Vercel).
 
-KernelGuard is a Python-based runtime security sandbox powered by eBPF (Extended Berkeley Packet Filter). Developed as part of the Infotact Solutions Python Development Internship, this project aims to provide real-time monitoring, threat detection, and sandboxing capabilities at the Linux kernel level with minimal performance overhead.
+**Important:** eBPF needs a supported Linux kernel and privileges. It cannot run on Vercel serverless. Deploy the frontend to Vercel, the API to Render or a VM, and the collector on a Linux host. Use `agent/simulator.py` for Windows/macOS development.
 
-🎯 Project Objective
-
-The primary objective of this project is to provide practical exposure to real-world Python development workflows while building a functional security tool. The project focuses on:
-
-· Designing, developing, testing, and maintaining robust Python applications.
-· Implementing efficient backend functionalities and event-processing algorithms.
-· Integrating system-level APIs, databases, and third-party libraries.
-· Adhering to industry-standard documentation and version control practices.
-
-✨ Key Features
-
-· Kernel-Level Monitoring: Utilizes eBPF programs to trace system calls (syscalls) and kernel events in real time.
-· Python Backend & Orchestration: Python-based controller and event processor for managing eBPF probes and analyzing telemetry.
-· Runtime Policy Enforcement: Configurable rules to detect and alert on suspicious process executions, file access, or network activity.
-· Database Logging: Stores security events and audit logs in a database for retrospective analysis.
-· REST API Integration: Endpoints to fetch metrics, logs, and system status.
-· Optimized Performance: Low-overhead event filtering to ensure minimal impact on host system latency.
-
-🛠️ Technology Stack
-
-· Core Language: Python 3.8+
-· Kernel Instrumentation: eBPF, BCC (BPF Compiler Collection) / libbpf
-· Frameworks/Libraries: Flask/FastAPI (API), SQLite/PostgreSQL (Database), psutil, scapy
-· Testing & Debugging: Pytest, Unittest, logging
-· Version Control: Git & GitHub
-
-📂 Project Structure
-
-```text
-KernelGuard/
-├── src/
-│   ├── ebpf/               # eBPF C programs and loaders
-│   ├── core/               # Python backend, event listeners, and rules engine
-│   ├── api/                # REST API endpoints
-│   └── database/           # DB models and connection handlers
-├── tests/                  # Unit and integration tests
-├── docs/                   # Detailed project documentation
-├── scripts/                # Setup and deployment scripts
-├── requirements.txt        # Python dependencies
-├── README.md               # Project overview
-└── main.py                 # Application entry point
-```
-
-🚀 Getting Started
-
-Prerequisites
-
-· Linux OS (Ubuntu 20.04+ recommended) with kernel headers installed.
-· Root/Sudo privileges (required for loading eBPF programs).
-· Python 3.8 or higher.
-
-Installation
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/your-username/KernelGuard.git
-   cd KernelGuard
-   ```
-2. Create a virtual environment and activate it:
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate
-   ```
-3. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-Running the Application
-
+## Local setup
+Backend:
 ```bash
-sudo python3 main.py
+cd backend
+python -m venv .venv
+# Windows: .venv\\Scripts\\Activate.ps1
+# Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+API docs: http://localhost:8000/docs
+
+Frontend (React Router multi-page app):
+```bash
+cd frontend
+npm install
+```
+Create `frontend/.env.local` containing `VITE_API_URL=http://localhost:8000`, then run `npm run dev`.
+
+Simulator (second terminal):
+```bash
+cd agent
+pip install -r requirements.txt
+# Windows PowerShell:
+$env:API_URL="http://localhost:8000"; python simulator.py
+# Linux/macOS:
+API_URL=http://localhost:8000 python simulator.py
 ```
 
-📦 Deliverables Checklist
+## Real eBPF mode (Linux only)
+Install BCC using your distribution's package manager. On Ubuntu, commonly:
+```bash
+sudo apt update
+sudo apt install -y bpfcc-tools python3-bpfcc python3-requests
+```
+Then:
+```bash
+cd agent
+sudo env API_URL="https://YOUR-API" AGENT_API_KEY="YOUR_KEY" python3 ebpf_collector.py
+```
+Only monitor systems you own or are authorized to monitor. The collector is monitor-only; it does not kill processes or block traffic.
 
-As per the internship guidelines, this repository tracks the following deliverables:
+## Render backend deployment
+Create a Web Service from GitHub, set Root Directory to `backend`, use Docker (or Python build `pip install -r requirements.txt` and start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`). Set `KERNELGUARD_API_KEY` to a long random secret. For persistent SQLite, mount a disk at `/var/data` and set `DATABASE_PATH=/var/data/kernelguard.db`; otherwise local data may be lost on restart/redeploy.
 
-☑ Source Code
-☐ Project Documentation
-☐ Project Report
-☐ Presentation (PPT)
-☐ Model Evaluation Results (if applicable)
-☐ Final Project Demonstration
+## Vercel frontend deployment
+Import the GitHub repository, set Root Directory to `frontend`, framework Vite, build `npm run build`, output `dist`. Add `VITE_API_URL` with the deployed API URL. Set backend `CORS_ORIGINS` to your Vercel domain.
 
-📊 Performance Evaluation & Milestones
+## Frontend pages
+- `/` Dashboard overview
+- `/events` searchable and filterable event explorer; click a row for `/events/:id`
+- `/analytics` event-category, severity and hourly analytics
+- `/alerts` severity/status filters and acknowledge workflow
+- `/settings` browser preferences and API configuration
+- `/about` project scope and technology stack
 
-· Version Control: Regular commits with meaningful messages.
-· Testing: Comprehensive unit tests covering backend functionality.
-· Timeline: Periodic progress updates submitted to the assigned mentor.
-· Documentation: Code comments, docstrings, and external documentation standards.
+## API
+- `GET /health`
+- `GET /api/v1/stats`
+- `GET /api/v1/events?limit=100`
+- `GET /api/v1/events/{id}` (event details + related events + linked alerts)
+- `GET /api/v1/analytics` (event and alert aggregates for analytics page)
+- `GET /api/v1/alerts?limit=100`
+- `POST /api/v1/events`
+- `PATCH /api/v1/alerts/{id}/acknowledge`
 
-🤝 Acknowledgements
+## Detection
+Rules flag suspicious process command indicators (`curl`, `wget`, encoded shell patterns, etc.) and sensitive file paths such as `/etc/shadow` and SSH private keys. Alerts are investigation leads, not proof of compromise.
 
-· Organization: Infotact Solutions
-· Program: Python Development Internship
-· Confidentiality Note: This repository complies with Infotact Solutions documentation standards
+## Limitations
+This is a prototype, not a certified EDR or isolation boundary. Initial telemetry covers only selected syscalls. Secure public deployments with authentication, rate limiting, HTTPS, and retention controls. Never expose unauthenticated ingestion publicly.
