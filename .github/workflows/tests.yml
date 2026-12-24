@@ -31,7 +31,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Detection Tests
+      - name: Run Backend Test Suite
         working-directory: backend
         run: |
           python -m unittest discover -s tests -v
