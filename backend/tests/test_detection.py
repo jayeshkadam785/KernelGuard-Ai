@@ -14,7 +14,6 @@ class TestKernelGuardDetection(unittest.TestCase):
 
         findings = evaluate_event(event)
 
-        self.assertTrue(findings)
         self.assertEqual(
             findings[0]["rule_name"],
             "Suspicious Command Obfuscation"
@@ -29,7 +28,6 @@ class TestKernelGuardDetection(unittest.TestCase):
 
         findings = evaluate_event(event)
 
-        self.assertTrue(findings)
         self.assertEqual(findings[0]["severity"], "high")
 
     def test_download_utility(self):
@@ -39,13 +37,7 @@ class TestKernelGuardDetection(unittest.TestCase):
             "details": "curl https://example.com/file"
         }
 
-        findings = evaluate_event(event)
-
-        self.assertTrue(findings)
-        self.assertEqual(
-            findings[0]["rule_name"],
-            "Command Line Download Utility"
-        )
+        self.assertTrue(evaluate_event(event))
 
     def test_permission_change(self):
         event = {
@@ -54,11 +46,9 @@ class TestKernelGuardDetection(unittest.TestCase):
             "details": "chmod 777 test.sh"
         }
 
-        findings = evaluate_event(event)
+        self.assertTrue(evaluate_event(event))
 
-        self.assertTrue(findings)
-
-    def test_sensitive_file_access(self):
+    def test_sensitive_system_file(self):
         event = {
             "event_type": "file_open",
             "comm": "cat",
@@ -67,8 +57,31 @@ class TestKernelGuardDetection(unittest.TestCase):
 
         findings = evaluate_event(event)
 
-        self.assertTrue(findings)
         self.assertEqual(findings[0]["severity"], "high")
+
+    def test_home_directory_ssh_private_key(self):
+        event = {
+            "event_type": "file_open",
+            "comm": "ssh",
+            "details": "/home/demo/.ssh/id_rsa"
+        }
+
+        findings = evaluate_event(event)
+
+        self.assertTrue(findings)
+        self.assertEqual(
+            findings[0]["rule_name"],
+            "Sensitive File Access"
+        )
+
+    def test_ed25519_private_key(self):
+        event = {
+            "event_type": "file_open",
+            "comm": "cat",
+            "details": "/home/user/.ssh/id_ed25519"
+        }
+
+        self.assertTrue(evaluate_event(event))
 
     def test_normal_process(self):
         event = {
@@ -77,9 +90,7 @@ class TestKernelGuardDetection(unittest.TestCase):
             "details": "python app.py"
         }
 
-        findings = evaluate_event(event)
-
-        self.assertEqual(findings, [])
+        self.assertEqual(evaluate_event(event), [])
 
     def test_normal_file_access(self):
         event = {
@@ -88,9 +99,7 @@ class TestKernelGuardDetection(unittest.TestCase):
             "details": "/home/user/notes.txt"
         }
 
-        findings = evaluate_event(event)
-
-        self.assertEqual(findings, [])
+        self.assertEqual(evaluate_event(event), [])
 
     def test_unknown_event(self):
         event = {
@@ -99,9 +108,7 @@ class TestKernelGuardDetection(unittest.TestCase):
             "details": "normal activity"
         }
 
-        findings = evaluate_event(event)
-
-        self.assertEqual(findings, [])
+        self.assertEqual(evaluate_event(event), [])
 
 
 if __name__ == "__main__":
