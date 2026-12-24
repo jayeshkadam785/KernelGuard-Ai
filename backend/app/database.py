@@ -1,4 +1,3 @@
-```python
 import os
 import sqlite3
 
@@ -210,4 +209,3 @@ def database_info():
             ).fetchone()[0]
 
         }
-```
