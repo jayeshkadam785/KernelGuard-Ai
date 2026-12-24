@@ -1,9 +1,9 @@
 import re
 
 
-# --------------------------------------------------
+# ==========================================
 # PROCESS EXECUTION DETECTION RULES
-# --------------------------------------------------
+# ==========================================
 
 PROCESS_RULES = [
     {
@@ -15,10 +15,7 @@ PROCESS_RULES = [
         ],
         "severity": "high",
         "rule_name": "Suspicious Command Obfuscation",
-        "description": (
-            "Process command contains encoded or obfuscated "
-            "execution indicators. Investigate the command."
-        ),
+        "description": "Process command contains encoded or obfuscated execution indicators.",
     },
     {
         "indicators": [
@@ -29,10 +26,7 @@ PROCESS_RULES = [
         ],
         "severity": "high",
         "rule_name": "Potential Reverse Shell",
-        "description": (
-            "Process command contains a pattern commonly "
-            "associated with interactive remote shells."
-        ),
+        "description": "Process command contains patterns associated with interactive remote shells.",
     },
     {
         "indicators": [
@@ -41,10 +35,7 @@ PROCESS_RULES = [
         ],
         "severity": "medium",
         "rule_name": "Command Line Download Utility",
-        "description": (
-            "Process command uses a command-line download utility. "
-            "Verify the destination and execution context."
-        ),
+        "description": "Process uses a command-line download utility.",
     },
     {
         "indicators": [
@@ -53,39 +44,38 @@ PROCESS_RULES = [
         ],
         "severity": "medium",
         "rule_name": "Suspicious Permission Change",
-        "description": (
-            "Process command changes file permissions. "
-            "Verify whether this action is expected."
-        ),
+        "description": "Process changes file permissions.",
     },
 ]
 
 
-# --------------------------------------------------
-# SENSITIVE FILE ACCESS RULES
-# --------------------------------------------------
+# ==========================================
+# SENSITIVE FILE DETECTION
+# ==========================================
 
 SENSITIVE_PATHS = [
     "/etc/shadow",
     "/etc/sudoers",
     "/etc/passwd",
     "/root/.ssh",
-    "/.ssh/id_rsa",
-    "/.ssh/id_ed25519",
 ]
 
+SSH_PRIVATE_KEY_PATTERN = re.compile(
+    r"(?:^|/)\.ssh/(?:id_rsa|id_ed25519|id_ecdsa|id_dsa)(?:$|[/.])"
+)
 
-# --------------------------------------------------
-# HELPER FUNCTION
-# --------------------------------------------------
+
+# ==========================================
+# HELPER
+# ==========================================
 
 def normalize(value):
     return str(value or "").strip().lower()
 
 
-# --------------------------------------------------
+# ==========================================
 # MAIN DETECTION ENGINE
-# --------------------------------------------------
+# ==========================================
 
 def evaluate_event(event):
 
@@ -95,9 +85,9 @@ def evaluate_event(event):
     comm = normalize(event.get("comm"))
     details = normalize(event.get("details"))
 
-    # ----------------------------------------------
-    # PROCESS EXECUTION DETECTION
-    # ----------------------------------------------
+    # --------------------------------------
+    # PROCESS EXECUTION
+    # --------------------------------------
 
     if event_type == "process_exec":
 
@@ -125,9 +115,9 @@ def evaluate_event(event):
                     ),
                 })
 
-    # ----------------------------------------------
-    # SENSITIVE FILE ACCESS DETECTION
-    # ----------------------------------------------
+    # --------------------------------------
+    # FILE ACCESS
+    # --------------------------------------
 
     elif event_type == "file_open":
 
@@ -140,14 +130,18 @@ def evaluate_event(event):
             None,
         )
 
-        if matched_path:
+        ssh_match = SSH_PRIVATE_KEY_PATTERN.search(details)
+
+        if matched_path or ssh_match:
+
+            detected_path = matched_path or ssh_match.group(0)
 
             findings.append({
                 "severity": "high",
                 "rule_name": "Sensitive File Access",
                 "description": (
-                    f"Access references sensitive system path "
-                    f"{matched_path!r}. Verify whether this access "
+                    f"Access references sensitive file or path "
+                    f"{detected_path!r}. Verify whether this access "
                     "was authorized."
                 ),
             })
