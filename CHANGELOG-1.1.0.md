@@ -134,7 +134,6 @@ Zero counts usually mean there are currently no event/alert records, or the fron
 5. Confirm the agent API URL points to the correct backend.
 6. Confirm the agent key matches KERNELGUARD_API_KEY. A mismatch can cause 401 Unauthorized.
 7. Confirm the backend writes to the intended SQLite database path.
-8. Refresh the dashboard after successful event ingestion.
 A successful health check only confirms the health endpoint is reachable. Starting the simulator does not prove event POST requests succeeded. An ingested event does not necessarily create an alert; it must match a configured detection rule.
 
 If API counts are non-zero but the dashboard shows zero, check VITE_API_URL, CORS, browser console/network errors, and frontend response handling. If data disappears after restart/redeploy, verify persistent disk and database-path configuration.
